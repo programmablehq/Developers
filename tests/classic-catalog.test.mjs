@@ -92,7 +92,18 @@ function fetchSnapshot(payload) {
     return new Response(JSON.stringify(payload),{status:200});
   };
 }
-describe("Codex-backed canonical Classic snapshot",()=>{
+describe("Canonical Classic snapshot",()=>{
+  test("pairs the RPC and Codex snapshots with their actual providers", async () => {
+    const value = snapshot();
+    value.source = "canonical-classic-launcher-rpc";
+    await assert.rejects(readClassicCatalogFeed(fetchSnapshot(value)), /source binding/);
+    value.evidence.provider = "rpc";
+    const result = await readClassicCatalogFeed(fetchSnapshot(value));
+    assert.equal(result.source.provider, "rpc");
+    assert.equal(result.tokens.length, 2);
+    value.source = CLASSIC_CATALOG_SOURCE.catalogSource;
+    await assert.rejects(readClassicCatalogFeed(fetchSnapshot(value)), /source binding/);
+  });
   test("keeps complete V3/V4 identities and their fees without a paginated Envio catalog",async()=>{
     const result=await readClassicCatalogFeed(fetchSnapshot(snapshot()));
     assert.equal(result.tokens.length,2);

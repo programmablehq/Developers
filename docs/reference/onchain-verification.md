@@ -89,7 +89,7 @@ behavior.
 
 ## Classic source verification
 
-The hosted Classic baseline is the complete `https://programmable.market/api/indexers/v1/classic-identities` snapshot, backed by Codex discovery and canonical Ethereum receipts. The service verifies the versioned schema, release bindings, identity commitment and canonical block hash. It preserves the source freshness and does not use the retired Envio `/api/explore` route. A direct verifier independently scans the enabled V3/V4 manifest entries.
+The hosted Classic baseline is the complete `https://programmable.market/api/indexers/v1/classic-identities` snapshot. The current producer reads Ethereum launcher events through RPC. The feed also accepts the earlier Codex discovery snapshot. Each source must match its declared provider. The service verifies the versioned schema, release bindings, identity commitment and canonical block hash. It preserves the source freshness and does not use the retired Envio `/api/explore` route. A direct verifier independently scans the enabled V3/V4 manifest entries.
 
 For each enabled Classic V3 or V4 deployment:
 
