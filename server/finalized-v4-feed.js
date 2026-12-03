@@ -1969,10 +1969,13 @@ async function readWithResolvedBinding(
   { loadPage = fetchPage, force = false } = {},
 ) {
   if (binding === null) {
+    const message = manifest?.chainId === 4663
+      ? "Developer V2 has no published Robinhood read-model binding. Read finalized V4 Custom launches at https://api.programmable.market/v4/chains/4663/finalized-custom-launches."
+      : "Developer V2 has no published read-model binding for this chain's finalized Router deployments.";
     return unavailable(
       manifest,
       "CHAIN_READ_MODEL_PLANNED",
-      "The exact live Router, finalized canary, chain deployment, profile and backend read-model binding are not published",
+      message,
     );
   }
   const customLoader = loadPage !== fetchPage;

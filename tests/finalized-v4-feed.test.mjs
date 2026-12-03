@@ -908,6 +908,7 @@ describe("Router-backed finalized V4 feed", () => {
     assert.equal(calls, 0);
     assert.equal(result.status, "unavailable");
     assert.equal(result.error.code, "CHAIN_READ_MODEL_PLANNED");
+    assert.ok(result.error.message.includes("https://api.programmable.market/v4/chains/4663/finalized-custom-launches"));
   });
 
   test("accepts only Router-stamped finalized V3 resources and projects token lookup identity", async () => {

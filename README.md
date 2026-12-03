@@ -111,6 +111,13 @@ npm run build
 npm run check
 ```
 
+After building, `npm start` serves the public developer routes on loopback port
+4141. `PORT` selects another port. A supervised origin can resume verified
+Ethereum Router history after a restart. Set `PROGRAMMABLE_ROUTER_CHECKPOINT_DIR`
+to a private absolute directory and `PROGRAMMABLE_ROUTER_CHECKPOINT_KEY` to a
+32-byte secret encoded as hex. The origin authenticates each saved checkpoint
+and checks the accepted Ethereum block before advancing it.
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for changes and
 [GitHub issues](https://github.com/programmablehq/Developers/issues) for documentation
 or integration problems. Report vulnerabilities through [SECURITY.md](SECURITY.md).
