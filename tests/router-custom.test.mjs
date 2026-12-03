@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { afterEach, describe, test } from "node:test";
 import path from "node:path";
 
@@ -573,6 +576,40 @@ describe("Router Custom v2 projection", () => {
     assert.ok(ranges.length > 0);
     assert.ok(ranges.every(request => BigInt(request.params[0].fromBlock) > BigInt(first.asOfBlock)));
     assert.equal(rpcRequests.filter(request => request.method === "eth_getTransactionReceipt").length, 0);
+  });
+
+  test("restores only an authenticated checkpoint after an origin restart", async (t) => {
+    const directory = await mkdtemp(path.join(tmpdir(), "programmable-router-"));
+    const names = ["PROGRAMMABLE_ROUTER_CHECKPOINT_DIR", "PROGRAMMABLE_ROUTER_CHECKPOINT_KEY"];
+    const previous = names.map(name => process.env[name]);
+    t.after(async () => {
+      for (const [i, name] of names.entries()) {
+        if (previous[i] === undefined) delete process.env[name];
+        else process.env[name] = previous[i];
+      }
+      await rm(directory, { recursive: true, force: true });
+    });
+    process.env[names[0]] = directory;
+    process.env[names[1]] = randomBytes(32).toString("hex");
+    const payload = currentSourcePayload();
+    serveSource(payload);
+    const first = await readRouterCustomRecords(manifest);
+    assert.equal(first.status, "current");
+    resetRouterCustomCacheForTest();
+    payload.asOfBlock = String(BigInt(payload.asOfBlock) + 1n);
+    recommitSourcePayload(payload);
+    const requests = [];
+    serveSource(payload, { chainPayload: payload, rpcRequests: requests });
+    const restored = await readRouterCustomRecords(manifest);
+    assert.equal(restored.verifiedIdentityCount, first.verifiedIdentityCount);
+    assert.equal(restored.status, "current");
+    assert.equal(requests.filter(request => request.method === "eth_getTransactionReceipt").length, 0);
+    const [binding] = await readdir(directory);
+    const [file] = await readdir(path.join(directory, binding));
+    await writeFile(path.join(directory, binding, file), "unsigned checkpoint");
+    resetRouterCustomCacheForTest();
+    const fallback = await fallbackRecords();
+    assert.equal(fallback.verifiedIdentityCount, bundledSource.entries.length);
   });
 
   test("keeps the bounded PCAN and FADE identities when live enrichment is unavailable", async () => {

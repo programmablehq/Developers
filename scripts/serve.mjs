@@ -10,6 +10,7 @@ const apiRoot = join(root, "api");
 const config = JSON.parse(await readFile(join(root, "vercel.json"), "utf8"));
 const websiteAliases = new Set((process.env.PROGRAMMABLE_WEBSITE_ALIASES ?? "")
   .split(",").map((host) => host.trim().toLowerCase()).filter(Boolean));
+const developerHosts = new Set(["developers.programmable.market", "developers.programmable.family"]);
 const mime = new Map(Object.entries({
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
@@ -66,6 +67,10 @@ async function serve(request, response) {
   const hostname = (request.headers.host ?? "").split(":")[0].toLowerCase();
   if (websiteAliases.has(hostname)) {
     response.writeHead(307, { Location: "https://programmable.market" + url.pathname + url.search }).end();
+    return;
+  }
+  if (request.headers["x-forwarded-proto"] === "http" && developerHosts.has(hostname)) {
+    response.writeHead(308, { Location: "https://" + hostname + url.pathname + url.search }).end();
     return;
   }
   const redirect = config.redirects.find(({ source }) => source === url.pathname);

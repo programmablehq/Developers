@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { readBoundedJson } from "./bounded-body.js";
 import { canonicalSha256 } from "./canonical.js";
+import { routerCheckpointStore } from "./router-checkpoint.js";
 import { compareLaunchesDescending } from "./normalize.js";
 import {
   ethCall,
@@ -135,6 +136,8 @@ async function mapBounded(items, mapper) {
 // accepted copy inside a warm Developers process as an additional fail-closed
 // guard and as a short-lived LKG if the next source read fails.
 let lastAcceptedSourceSnapshot = null;
+let persistedSourceSnapshot = null;
+let checkpointLoaded = false;
 
 function sameHex(left, right) {
   return typeof left === "string" && typeof right === "string" &&
@@ -2203,6 +2206,17 @@ export async function readRouterCustomRecords(manifest) {
   if (cachePromise) return cachePromise;
   cachePromise = (async () => {
     const fallback = await bundledSnapshot(manifest);
+    const store = routerCheckpointStore(() => exactRouterBindings(manifest));
+    if (store && !checkpointLoaded) {
+      const previous = await store.load();
+      if (previous) {
+        try {
+          lastAcceptedSourceSnapshot = selectSnapshot(fallback, previous);
+          persistedSourceSnapshot = lastAcceptedSourceSnapshot;
+        } catch { /* A checkpoint from a different release cannot replace the bundled snapshot. */ }
+      }
+      checkpointLoaded = true;
+    }
     let baseline = fallback;
     if (lastAcceptedSourceSnapshot) {
       baseline = selectSnapshot(fallback, lastAcceptedSourceSnapshot);
@@ -2211,6 +2225,13 @@ export async function readRouterCustomRecords(manifest) {
     try {
       snapshot = selectSnapshot(baseline, await currentSource(manifest, baseline));
       lastAcceptedSourceSnapshot = snapshot;
+      if (store && (!persistedSourceSnapshot ||
+        snapshot.verifiedIdentityCount - persistedSourceSnapshot.verifiedIdentityCount >= 64 ||
+        BigInt(snapshot.asOfBlock) - BigInt(persistedSourceSnapshot.asOfBlock) >= 1024n)) {
+        try {
+          if (await store.save(snapshot)) persistedSourceSnapshot = snapshot;
+        } catch { /* Keep serving the independently verified in-memory result during a disk failure. */ }
+      }
     } catch {
       snapshot = lastKnownGoodSnapshot(baseline);
     }
@@ -2256,5 +2277,7 @@ export function resetRouterCustomCacheForTest(options = {}) {
   cachePromise = null;
   if (options.preserveAcceptedSource !== true) {
     lastAcceptedSourceSnapshot = null;
+    persistedSourceSnapshot = null;
+    checkpointLoaded = false;
   }
 }
