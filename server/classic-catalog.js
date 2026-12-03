@@ -7,6 +7,10 @@ const HASH32 = /^0x[0-9a-fA-F]{64}$/;
 const SHA256 = /^sha256:[0-9a-f]{64}$/;
 const DECIMAL = /^(0|[1-9][0-9]*)$/;
 const MAXIMUM_TOKENS = 10_000;
+const PROVIDER_BY_SOURCE = new Map([
+  [CLASSIC_CATALOG_SOURCE.catalogSource, "codex"],
+  ["canonical-classic-launcher-rpc", "rpc"],
+]);
 
 function boundedInteger(value) {
   const parsed = typeof value === "string" ? Number(value) : value;
@@ -155,13 +159,14 @@ export async function readClassicCatalogFeed(fetcher = fetch) {
   const blockNumber = boundedInteger(payload?.asOfBlock);
   const entries = payload?.entries;
   const evidence = payload?.evidence;
+  const expectedProvider = PROVIDER_BY_SOURCE.get(payload?.source);
   if (payload?.schemaVersion !== CLASSIC_CATALOG_SOURCE.schemaVersion || payload.chainId !== CHAIN_ID
-    || payload.source !== CLASSIC_CATALOG_SOURCE.catalogSource || !["current", "last-known-good"].includes(payload.status)
+    || expectedProvider === undefined || !["current", "last-known-good"].includes(payload.status)
     || blockNumber === null || decimal(payload.asOfBlock) === null || hash32(payload.asOfBlockHash) === null
     || instant(payload.generatedAt) === null || payload.finalityConfirmations !== FINALITY_CONFIRMATIONS
     || !Array.isArray(entries) || entries.length === 0 || entries.length > MAXIMUM_TOKENS
     || payload.identityCount !== entries.length || !SHA256.test(payload.identityCommitment ?? "")
-    || !SHA256.test(payload.releaseDigest ?? "") || evidence?.provider !== "codex"
+    || !SHA256.test(payload.releaseDigest ?? "") || evidence?.provider !== expectedProvider
     || !SHA256.test(evidence.commitment ?? "") || evidence.releaseDigest !== payload.releaseDigest
     || instant(evidence.observedAt) === null || payload.release?.chainId !== CHAIN_ID
     || payload.release.confirmations !== FINALITY_CONFIRMATIONS || !Array.isArray(payload.release.sources)
@@ -204,7 +209,7 @@ export async function readClassicCatalogFeed(fetcher = fetch) {
     throw new Error("Classic catalog identity set is incomplete");
   }
   return { reportedStatus: payload.status, schemaVersion: payload.schemaVersion,
-    source: { provider: "codex", releaseDigest: payload.releaseDigest, identityCount: entries.length,
+    source: { provider: expectedProvider, releaseDigest: payload.releaseDigest, identityCount: entries.length,
       identityCommitment: payload.identityCommitment, evidenceCommitment: evidence.commitment,
       generatedAt: payload.generatedAt, observedAt: evidence.observedAt },
     snapshot: { blockNumber, blockHash: payload.asOfBlockHash, confirmations: FINALITY_CONFIRMATIONS }, tokens };
